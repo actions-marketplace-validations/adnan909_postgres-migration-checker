@@ -60,6 +60,7 @@ th{color:var(--muted);font-weight:600}
 td code,p code,li code{font:13px var(--mono);background:#21262d;padding:1px 5px;border-radius:4px}
 .cta{margin-top:32px;padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .cta p{margin:0;max-width:560px}
+#next{display:block}#next p{max-width:none;margin:0 0 12px}#next .row{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}#next .row a{font-size:14px}
 .ci{margin:20px 0 8px;padding:18px;border-color:#2ea04388}
 .ci h2{font-size:18px;margin:0 0 6px}
 .ci p{margin:0 0 12px;color:#c9d1d9;font-size:15px}
@@ -108,6 +109,17 @@ footer{margin-top:40px;color:var(--muted);font-size:13px}
   <div class="box cta">
     <p><strong>Want Claude Code to write migrations like this in the first place?</strong> The free <code>postgres-safe-migrations</code> skill teaches it these rules.</p>
     <a id="skill-link" href="https://github.com/adnan909/free-sample"><button type="button">Get the free skill</button></a>
+  </div>
+
+  <div class="box cta" id="next">
+    <p><strong>Get one Postgres trap a week by email.</strong> Each one measured on Postgres 16, with the fix. Free. <a id="traps-page" href="traps.html">See all 43 so far</a>.</p>
+    <a id="list-link" href="https://adnology0.gumroad.com/l/vnccs"><button type="button" class="primary">Get Trap of the Week, free</button></a>
+    <p style="margin-top:18px"><strong>What should we build next?</strong> Join the free waitlist for the one you'd use. We'll build what gets the most signups and email you once.</p>
+    <div class="row">
+      <a id="wl-handbook" href="https://adnology0.gumroad.com/l/dxsyaj">Postgres Traps handbook</a>
+      <a id="wl-teams" href="https://adnology0.gumroad.com/l/ryoqg">This checker for teams (your rules, Slack alerts)</a>
+      <a id="wl-shortskit" href="https://adnology0.gumroad.com/l/qpndlz">shorts-kit: a dev-tips channel on autopilot</a>
+    </div>
   </div>
 
   <section class="about">
@@ -226,7 +238,7 @@ jobs:
       setTimeout(() => (b.textContent = 'Copy workflow'), 2500);
     }, () => { b.textContent = 'Select the text above and copy it'; });
   });
-  [['ci-demo', 'ci-demo'], ['ci-template', 'ci-template'], ['ci-docs', 'ci-docs'], ['skill-link', 'skill-click'], ['pack-link', 'pack-click']]
+  [['ci-demo', 'ci-demo'], ['ci-template', 'ci-template'], ['ci-docs', 'ci-docs'], ['skill-link', 'skill-click'], ['pack-link', 'pack-click'], ['traps-page', 'traps-page'], ['list-link', 'list-click'], ['wl-handbook', 'wl-handbook'], ['wl-teams', 'wl-teams'], ['wl-shortskit', 'wl-shortskit']]
     .forEach(([id, name]) => { const a = $(id); if (a) a.addEventListener('click', () => track(name)); });
 
   let t;
