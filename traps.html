@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>43 Postgres traps, each measured on Postgres 16</title>
+<meta name="description" content="43 Postgres and Node backend traps that pass code review and hurt in production, each with the number measured on PostgreSQL 16.">
+<style>
+:root{--bg:#0f1419;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#9da7b3;--green:#7ee787;--blue:#79c0ff;--amber:#e3b341;
+--mono:ui-monospace,SFMono-Regular,"DejaVu Sans Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--blue)}
+.wrap{max-width:820px;margin:0 auto;padding:40px 16px 64px}
+.tag{font-family:var(--mono);color:var(--green);font-size:14px}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:8px 0 10px}
+.lead{color:var(--muted);margin:0 0 24px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 28px}
+.box p{margin:0 0 12px}
+.btn{display:inline-block;background:#238636;border:1px solid #2ea043;color:#fff;text-decoration:none;border-radius:8px;padding:8px 14px;font-size:15px}
+ol{list-style:none;padding:0;margin:0}
+li{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.n{font:13px var(--mono);color:var(--muted);min-width:34px;padding-top:3px}
+.num{margin:0 0 4px;font-weight:600}
+.topic{margin:0;color:var(--muted);font-size:14px}
+.ai{font:11px var(--mono);color:var(--amber);border:1px solid #bb800988;border-radius:999px;padding:1px 7px;margin-right:4px}
+.small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tag">postgres traps</div>
+  <h1>43 Postgres traps, each measured</h1>
+  <p class="lead">Each one passes code review and hurts in production. Every number below was measured on a local PostgreSQL 16, usually on a 1 to 10 million row table, and the measurement scripts are kept next to each short. Newest last.</p>
+  <div class="box">
+    <p><strong>Get the next one by email.</strong> One trap a week, with the number and the fix. Free; Gumroad asks for your email.</p>
+    <a class="btn" id="list-link" href="https://adnology0.gumroad.com/l/vnccs">Get Trap of the Week, free</a>
+  </div>
+  <ol>
+<li><span class="n">#01</span><div><p class="num">1.3 ms vs 9.2 s on 2M rows</p><p class="topic">DEFAULT now() vs gen_random_uuid()</p></div></li>
+<li><span class="n">#02</span><div><p class="num">INSERT blocked 2.26 s vs 2.4 ms during index build on 2M rows</p><p class="topic">CREATE INDEX vs CREATE INDEX CONCURRENTLY</p></div></li>
+<li><span class="n">#04</span><div><p class="num">OFFSET pagination (page 100,000 took 287 ms vs 0.04 ms)</p><p class="topic">OFFSET page 1 vs deep page vs keyset pagination</p></div></li>
+<li><span class="n">#05</span><div><p class="num">N+1: 101 queries = 9.42 ms vs one JOIN = 0.56 ms for 100 posts (2M posts)</p><p class="topic">N+1: 1 query vs 101 queries</p></div></li>
+<li><span class="n">#06</span><div><p class="num">Count(*) 89.4 ms vs reltuples 1.3 ms on 2M rows</p><p class="topic">COUNT(*) on a big table vs the reltuples estimate</p></div></li>
+<li><span class="n">#07</span><div><p class="num">Int to bigint locked orders 3.33 s on 2M rows</p><p class="topic">ALTER COLUMN int to bigint rewrite</p></div></li>
+<li><span class="n">#08</span><div><p class="num">DELETE of 100 users took 7.87 s with no index on orders.user_id vs 3.66 ms with it (2M orders)</p><p class="topic">Missing index on a foreign key makes ON DELETE CASCADE slow</p></div></li>
+<li><span class="n">#09</span><div><p class="num">SET NOT NULL locked users 1.12 s on 10M rows vs 0.60 ms after a validated CHECK</p><p class="topic">SET NOT NULL full-table scan vs the CHECK NOT VALID trick</p></div></li>
+<li><span class="n">#10</span><div><p class="num">Cursor pagination lost 6,874 of 1M rows via JS Date ms truncation, 0 with text cursor + (created_at, id)</p><p class="topic">Cursor pagination loses rows because JS Dates drop microseconds</p></div></li>
+<li><span class="n">#11</span><div><p class="num">Lock queue, 1.4 ms ADD COLUMN behind a 4.97 s report blocked a 1-row SELECT 3.57 s; lock_timeout + retry 0.60 ms</p><p class="topic">Lock queue: a 1.4 ms ADD COLUMN waits behind a long SELECT and blocks every new query</p></div></li>
+<li><span class="n">#12</span><div><p class="num">ADD UNIQUE constraint locked 5M-row users 3.18 s (SELECT waited 2.75 s); CIC + USING INDEX 1.44 ms / attach 1.89 ms</p><p class="topic">ADD CONSTRAINT UNIQUE locks the table vs CREATE UNIQUE INDEX CONCURRENTLY + ADD CONSTRAINT ... USING INDEX</p></div></li>
+<li><span class="n">#13</span><div><p class="num">AI search box, LIKE full scan 1.71 s vs pg_trgm 84 ms</p><p class="topic"><span class=ai>AI-written code</span> AI: product search box, LIKE &#x27;%x%&#x27; full scan vs pg_trgm GIN index</p></div></li>
+<li><span class="n">#14</span><div><p class="num">ADD FOREIGN KEY locked writes on orders + users 3.05 s vs NOT VALID + VALIDATE (INSERT 2.69 s -&gt; 1.70 ms)</p><p class="topic">ADD FOREIGN KEY locks writes on both tables vs NOT VALID + VALIDATE CONSTRAINT</p></div></li>
+<li><span class="n">#15</span><div><p class="num">Naive ADD CHECK locked 10M orders 677 ms (INSERT waited 340 ms) vs Claude&#x27;s NOT VALID + VALIDATE (INSERT 1.41 ms)</p><p class="topic"><span class=ai>AI-written code</span> AI: add a CHECK constraint (amount &gt;= 0) — naive ADD CHECK scans under ACCESS EXCLUSIVE vs NOT VALID + VALIDATE CONSTRAINT</p></div></li>
+<li><span class="n">#16</span><div><p class="num">Check-then-insert signup race made 951 duplicate users from 1,000 signups vs UNIQUE index + ON CONFLICT (0)</p><p class="topic">Check-then-insert signup race creates duplicate users vs UNIQUE index + INSERT ... ON CONFLICT</p></div></li>
+<li><span class="n">#17</span><div><p class="num">VACUUM FULL locked 3M orders 5.71 s (SELECT waited 5.40 s) vs plain VACUUM (SELECT 0.83 ms)</p><p class="topic">VACUUM FULL locks the table (reads and writes) vs plain VACUUM</p></div></li>
+<li><span class="n">#18</span><div><p class="num">REINDEX INDEX made a 1-row SELECT wait 1.63 s on 5M orders vs REINDEX CONCURRENTLY (0.95 ms)</p><p class="topic">REINDEX INDEX locks reads and writes vs REINDEX INDEX CONCURRENTLY</p></div></li>
+<li><span class="n">#19</span><div><p class="num">NOT IN with one NULL returned 0 rows instead of 50,033 (1M users / 3M orders); NOT EXISTS 774 ms vs 2.24 s</p><p class="topic">NOT IN with a NULL in the subquery returns 0 rows vs NOT EXISTS</p></div></li>
+<li><span class="n">#20</span><div><p class="num">GENERATED ... STORED column rewrite blocked a 1-row SELECT 5.43 s (5M rows); plain column + trigger + batched backfill: 0.80 ms</p><p class="topic">ADD COLUMN ... GENERATED ALWAYS AS (...) STORED rewrites the table under ACCESS EXCLUSIVE vs plain column + trigger + batched backfill</p></div></li>
+<li><span class="n">#21</span><div><p class="num">CLUSTER blocked a 1-row SELECT 7.21 s (5M rows); pg_repack --order-by: 0.80 ms</p><p class="topic">CLUSTER locks the table (reads and writes) vs pg_repack --order-by (online)</p></div></li>
+<li><span class="n">#22</span><div><p class="num">AI DataLoader (Claude right): naive return rows = 100/100 posts wrong author; map by id = 0</p><p class="topic"><span class=ai>AI-written code</span> AI: DataLoader batch function for users by id — naive return rows hands rows back in Postgres order, so posts get the wrong author</p></div></li>
+<li><span class="n">#23</span><div><p class="num">Shrinking varchar(255)-&gt;varchar(50) locked users 9.06 s; CHECK NOT VALID + VALIDATE: same SELECT 0.71 ms</p><p class="topic">Shrinking varchar(255) to varchar(50) rewrites the table under ACCESS EXCLUSIVE (widening / to text is instant) vs CHECK (length(x) &lt;= 50) NOT VALID + VALIDATE CONSTRAINT</p></div></li>
+<li><span class="n">#24</span><div><p class="num">Claude&#x27;s enum value removal rewrote 5M orders, SELECT waited 5.04 s; CHECK NOT VALID + VALIDATE: 0.97 ms</p><p class="topic"><span class=ai>AI-written code</span> AI: remove an enum value (&#x27;on_hold&#x27; from order_status) — Claude&#x27;s new-enum + ALTER COLUMN TYPE ... USING rewrites the table under ACCESS EXCLUSIVE vs keep the value + batched UPDATE + CHECK (status != &#x27;on_hold&#x27;) NOT VALID + VALIDATE CONSTRAINT</p></div></li>
+<li><span class="n">#25</span><div><p class="num">Timestamp column across DST fall-back gave 1,437 negative durations on 1M jobs (a 9-min job = -50:55); timestamptz: 0</p><p class="topic">timestamp (without time zone) across the DST fall-back: durations go negative, ORDER BY breaks vs timestamptz</p></div></li>
+<li><span class="n">#26</span><div><p class="num">Plain REFRESH MATERIALIZED VIEW held ACCESS EXCLUSIVE 2.31 s, a 1-row dashboard read waited 1.99 s; CONCURRENTLY: same read 0.33 ms</p><p class="topic">REFRESH MATERIALIZED VIEW locks the view (dashboard reads wait) vs REFRESH MATERIALIZED VIEW CONCURRENTLY</p></div></li>
+<li><span class="n">#27</span><div><p class="num">One-statement backfill UPDATE froze a login 26.83 s on 5M users; 10k-row batches: same login 3.51 ms</p><p class="topic">One-statement backfill UPDATE row-locks every row until commit, so logins (1-row UPDATEs) wait vs batched 10k-row backfill, each batch committed</p></div></li>
+<li><span class="n">#28</span><div><p class="num">WHERE lower(email) scanned 5M users in 907 ms; expression index on lower(email): 0.91 ms</p><p class="topic">WHERE lower(email) = lower($1) can&#x27;t use the plain (unique) index on email, so every login scans the table vs an expression index ON users (lower(email))</p></div></li>
+<li><span class="n">#29</span><div><p class="num">10,000 awaited INSERTs took 2.24 s; Claude&#x27;s unnest import: 43 ms</p><p class="topic"><span class=ai>AI-written code</span> AI: import 10,000 CSV users — naive one awaited INSERT per row (autocommit) vs Claude&#x27;s 2 x INSERT ... SELECT FROM unnest(arrays) in one transaction</p></div></li>
+<li><span class="n">#30</span><div><p class="num">SELECT * pulled 7.3 MB / 47.4 ms for 1,000 posts; named columns: 2.25 ms</p><p class="topic">SELECT * on a list page drags a big jsonb column the list never shows vs naming the columns it renders</p></div></li>
+<li><span class="n">#31</span><div><p class="num">Jsonb -&gt;&gt; ignores the GIN index, 330 ms vs @&gt; 33 ms on 5M events</p><p class="topic"><span class=ai>AI-written code</span> AI: find events by a jsonb field (payload type) with a GIN index on payload — naive WHERE payload-&gt;&gt;&#x27;type&#x27; = $1 can&#x27;t use the GIN index (seq scan) vs Claude&#x27;s WHERE payload @&gt; $1::jsonb (bitmap index scan)</p></div></li>
+<li><span class="n">#32</span><div><p class="num">ALTER created_at TYPE timestamptz rewrote 5M orders in 8.06 s under a non-UTC TimeZone; SET TimeZone = &#x27;UTC&#x27; first: 1.44 s (index only)</p><p class="topic">ALTER COLUMN created_at TYPE timestamptz (from timestamp) rewrites the table under ACCESS EXCLUSIVE when the session TimeZone isn&#x27;t UTC vs SET TimeZone = &#x27;UTC&#x27; first (no rewrite; only the index on created_at is rebuilt)</p></div></li>
+<li><span class="n">#33</span><div><p class="num">Promise.all of 1,000 queries on a pool of 10 = 43.1 ms vs one = ANY($1) query 5.49 ms; next request waited 42.4 ms</p><p class="topic">Promise.all firing 1,000 single-row queries (WHERE id = $1) at a node-postgres pool of 10 vs one query WHERE id = ANY($1) with the array</p></div></li>
+<li><span class="n">#34</span><div><p class="num">ORDER BY created_at DESC LIMIT 20 with rare filter = 401 ms (4.36M rows removed) vs composite index 0.088 ms</p><p class="topic">ORDER BY created_at DESC LIMIT 20 with a rare filter (status = &#x27;disputed&#x27;) walks the created_at index newest first and ignores the index on status vs a composite index (status, created_at)</p></div></li>
+<li><span class="n">#35</span><div><p class="num">New pg Client per request 7.95 ms vs Pool 0.10 ms (79x), 1M users over TCP+SSL+SCRAM</p><p class="topic">A new pg Client per request (connect, query, end) vs one shared Pool created at startup</p></div></li>
+<li><span class="n">#36</span><div><p class="num">ADD COLUMN behind a 10 s report blocks queries 8.88 s; Claude&#x27;s lock_timeout 5s caps it at 4.55 s + retry, 10M orders</p><p class="topic"><span class=ai>AI-written code</span> AI: add a nullable column (orders.tracking_number) — a plain ADD COLUMN queues for ACCESS EXCLUSIVE behind a long report and every later query queues behind it vs Claude&#x27;s SET lock_timeout = &#x27;5s&#x27; + retry</p></div></li>
+<li><span class="n">#37</span><div><p class="num">Open transaction (FOR UPDATE, no COMMIT) stops VACUUM, orders 256 MB -&gt; 526 MB vs 282 MB with COMMIT, 2M dead rows kept</p><p class="topic">A transaction left open (BEGIN; SELECT ... FOR UPDATE, no COMMIT: idle in transaction) stops VACUUM removing dead rows, so the table bloats vs COMMIT</p></div></li>
+<li><span class="n">#38</span><div><p class="num">Double tap on naive pay endpoint charged 1,000/1,000 orders twice; Claude&#x27;s atomic UPDATE claim 0, 1M orders</p><p class="topic"><span class=ai>AI-written code</span> AI: POST /orders/:id/pay — naive read-check-charge endpoint charges a double tap twice vs Claude&#x27;s atomic claim (UPDATE orders SET status = &#x27;processing&#x27; WHERE id = $1 AND status = &#x27;pending&#x27; RETURNING) before charging</p></div></li>
+<li><span class="n">#39</span><div><p class="num">UPDATE u SET v = v doubles the heap 50 MB -&gt; 100 MB, 1,000,000 dead rows</p><p class="topic">Postgres internals S1E1, MVCC: UPDATE writes a new row version and marks the old one dead, so UPDATE u SET v = v (no value changes) doubles the heap</p></div></li>
+<li><span class="n">#40</span><div><p class="num">GraphQL N+1, 101 queries vs 2 with a per-request DataLoader, 3.69 ms vs 1.16 ms</p><p class="topic">GraphQL N+1: an author resolver that runs SELECT ... WHERE id = $1 per post vs a per-request DataLoader (one WHERE id = ANY($1)) for { feed(first: 100) { title author { name } } }</p></div></li>
+<li><span class="n">#41</span><div><p class="num">VACUUM frees space but doesn&#x27;t shrink, 50 MB -&gt; 50 MB after deleting half, 25 MB after VACUUM FULL</p><p class="topic">Postgres internals S1E2, VACUUM frees space but doesn&#x27;t shrink the file: after DELETE of half the rows + VACUUM the table stays the same size (space reused by new rows); only VACUUM FULL (ACCESS EXCLUSIVE rewrite) shrinks it</p></div></li>
+<li><span class="n">#42</span><div><p class="num">WHERE created_at::date skips the created_at index, 465 ms vs 4.18 ms with a range, 5M orders</p><p class="topic">WHERE created_at::date = $1 can&#x27;t use the index on created_at (seq scan, every row cast) vs a half-open range WHERE created_at &gt;= $1 AND created_at &lt; $1 + 1 day (index scan)</p></div></li>
+<li><span class="n">#43</span><div><p class="num">WAL, 100k rows = 5.0 MB table + 7.6 MB of WAL; 10k commits 1.81 s vs 0.58 s with synchronous_commit off</p><p class="topic">Postgres internals S1E3, WAL: every change is written twice, first to the write-ahead log (COMMIT waits only for it to reach disk), later to the table; a crash replays the log</p></div></li>
+<li><span class="n">#44</span><div><p class="num">Count(*) to check for any pending orders 13.5 ms vs EXISTS 0.055 ms, 5M orders / 1M pending</p><p class="topic">Checking &quot;are there any?&quot; with SELECT count(*) ... WHERE status = &#x27;pending&#x27; (then count &gt; 0 in the app) counts every match vs SELECT EXISTS (SELECT 1 ... ), which stops at the first</p></div></li>
+  </ol>
+  <div class="box" style="margin-top:32px">
+    <p><strong>Want these as a handbook?</strong> Every trap with the code that bites, the number, why, and the safe version. Not out yet: join the free waitlist and you'll get one email when it is.</p>
+    <a class="btn" id="handbook-link" href="https://adnology0.gumroad.com/l/dxsyaj">Join the handbook waitlist</a>
+  </div>
+  <p class="small">Check your own migration for these: <a href="./">the free migration checker</a>. Videos: @backendskills00 on YouTube and Instagram.</p>
+</div>
+<script>
+function track(name){try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:'event-'+name,title:name,event:true});}catch(e){}}
+[['list-link','list-click'],['handbook-link','handbook-click']].forEach(function(p){var a=document.getElementById(p[0]);if(a)a.addEventListener('click',function(){track(p[1]);});});
+</script>
+<script data-goatcounter="https://backendskills00.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
